@@ -17,13 +17,17 @@ struct MetricHistory: Equatable, Sendable {
 
     var latest: Double? { values.last ?? nil }
 
-    var lossPercentage: Double {
-        guard !values.isEmpty else { return 0 }
+    var lossPercentage: Double { lossPercentage(overLast: Self.capacity) }
+
+    /// Loss over only the most recent samples, so it reacts (and recovers) faster than the full window.
+    func lossPercentage(overLast count: Int) -> Double {
+        let recent = values.suffix(max(0, count))
+        guard !recent.isEmpty else { return 0 }
         var failed = 0
-        for sample in values where sample == nil {
+        for sample in recent where sample == nil {
             failed += 1
         }
-        return Double(failed) / Double(values.count) * 100
+        return Double(failed) / Double(recent.count) * 100
     }
 
     struct Summary: Equatable, Sendable {

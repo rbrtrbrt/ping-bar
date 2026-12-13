@@ -51,7 +51,7 @@ struct FormattingTests {
 
 struct AppSettingsTests {
     private func makeDefaults() -> (UserDefaults, String) {
-        let suite = "com.elitan.pingbar.tests.\(UUID().uuidString)"
+        let suite = "com.rbrtrbrt.pingbar.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         return (defaults, suite)
     }
@@ -69,6 +69,26 @@ struct AppSettingsTests {
         #expect(loaded.dnsHostname == AppSettings.defaultDNSHostname)
         #expect(loaded.pingInterval == AppSettings.defaultPingInterval)
         #expect(loaded.showIconMode == false)
+    }
+
+    @Test func alertRulesLoadWithSaneFallbacks() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        AppSettings.registerDefaults(defaults)
+
+        var loaded = AppSettings.load(from: defaults)
+        #expect(loaded.notificationsEnabled)
+        #expect(loaded.alertRules == AlertRules())
+
+        defaults.set(20.0, forKey: SettingsKey.outageAlertAfter)
+        defaults.set(-1.0, forKey: SettingsKey.restoredAlertAfter)
+        defaults.set(Double.nan, forKey: SettingsKey.latencyAlertThreshold)
+        defaults.set(true, forKey: SettingsKey.lossAlertsEnabled)
+        loaded = AppSettings.load(from: defaults)
+        #expect(loaded.alertRules.outageAfter == 20)
+        #expect(loaded.alertRules.restoredAfter == AlertRules.defaultRestoredAfter)
+        #expect(loaded.alertRules.latencyThreshold == AlertRules.defaultLatencyThreshold)
+        #expect(loaded.alertRules.lossAlertsEnabled)
     }
 
     @Test func validatesHosts() {

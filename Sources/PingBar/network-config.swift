@@ -13,7 +13,7 @@ final class NetworkConfigMonitor: @unchecked Sendable {
     nonisolated(unsafe) private static let dnsKey = "State:/Network/Global/DNS" as CFString
     nonisolated(unsafe) private static let observedKeys: CFArray = [ipv4Key, ipv6Key, dnsKey] as CFArray
 
-    private let queue = DispatchQueue(label: "com.elitan.pingbar.network-config", qos: .utility)
+    private let queue = DispatchQueue(label: "com.rbrtrbrt.pingbar.network-config", qos: .utility)
     private let onChange: @Sendable (NetworkConfig) -> Void
     private var store: SCDynamicStore?
 

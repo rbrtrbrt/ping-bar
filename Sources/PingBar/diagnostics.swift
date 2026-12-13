@@ -29,6 +29,8 @@ final class Diagnostics: ObservableObject {
     }
 
     private let locationManager = LocationManager()
+    private let notifier = Notifier()
+    private lazy var alerts = AlertMonitor(rules: settings.alertRules)
     private var networkMonitor: NetworkConfigMonitor?
     private var probeTask: Task<Void, Never>?
     private var captiveTask: Task<Void, Never>?
@@ -39,6 +41,8 @@ final class Diagnostics: ObservableObject {
     private var observers: [AnyCancellable] = []
 
     init() {
+        if settings.notificationsEnabled { notifier.requestAuthorization() }
+
         locationManager.onAuthorizationChanged = { [weak self] in
             self?.refreshWiFi()
         }
@@ -99,6 +103,7 @@ final class Diagnostics: ObservableObject {
             dns = MetricHistory()
             captivePortalURL = nil
         }
+        alerts = AlertMonitor(rules: settings.alertRules)
     }
 
     func requestLocationPermission() {
@@ -146,10 +151,21 @@ final class Diagnostics: ObservableObject {
             dns.add(d)
             if fetchWiFi, w != wifi { wifi = w }
         }
+        evaluateAlerts()
 
         // Router reachable but internet blocked is the classic captive portal signature.
         if r != nil && i == nil {
             checkCaptivePortal()
+        }
+    }
+
+    /// Feeds the latest assessment to the alert monitor and posts whatever it decides to announce.
+    private func evaluateAlerts() {
+        // A captive portal already has its own warning in the popover, and "internet down" would mislead.
+        guard settings.notificationsEnabled, captivePortalURL == nil else { return }
+        let problem = assessConnection(internet: internet, router: router, rules: settings.alertRules)
+        if let event = alerts.record(problem, at: .now) {
+            notifier.post(event)
         }
     }
 
@@ -163,6 +179,7 @@ final class Diagnostics: ObservableObject {
             if gatewayChanged {
                 gatewayIP = config.gateway
                 router = MetricHistory()
+                alerts.reset()
             }
             if dnsChanged {
                 dnsServerIP = config.dnsServer
@@ -209,6 +226,7 @@ final class Diagnostics: ObservableObject {
 
     private func handleSleep() {
         isAsleep = true
+        alerts.reset()
         wakeTask?.cancel()
         wakeTask = nil
         probeTask?.cancel()
@@ -242,6 +260,16 @@ final class Diagnostics: ObservableObject {
         let dnsChanged = new.dnsHostname != settings.dnsHostname
         let intervalChanged = new.pingInterval != settings.pingInterval
         let iconModeChanged = new.showIconMode != settings.showIconMode
+
+        if new.notificationsEnabled != settings.notificationsEnabled {
+            alerts = AlertMonitor(rules: new.alertRules)
+            if new.notificationsEnabled { notifier.requestAuthorization() }
+        } else if new.alertRules != settings.alertRules {
+            // Keep any alert in progress so its "restored" notification still arrives.
+            alerts.confirmAfter = .seconds(new.alertRules.outageAfter)
+            alerts.recoverAfter = .seconds(new.alertRules.restoredAfter)
+        }
+        if targetChanged { alerts.reset() }
 
         update(statusBar: iconModeChanged || targetChanged) {
             if targetChanged { internet = MetricHistory() }
