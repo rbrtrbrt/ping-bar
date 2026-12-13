@@ -65,7 +65,7 @@ struct SparklineView: View {
             context.fill(area, with: .linearGradient(gradient, startPoint: .zero, endPoint: CGPoint(x: 0, y: height)))
             context.stroke(line, with: .color(color), style: Self.lineStyle)
             context.fill(dots, with: .color(color))
-            context.fill(drops, with: .color(.red.opacity(0.85)))
+            context.fill(drops, with: .color(Color(nsColor: StatusColor.bad).opacity(0.85)))
 
             // `previous` is only set here when the latest sample succeeded.
             if let end = previous {

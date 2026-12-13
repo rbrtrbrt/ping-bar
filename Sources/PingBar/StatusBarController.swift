@@ -15,15 +15,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         let colorKey: ColorKey
     }
 
-    private static let statusFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-    private static let textItemLength: CGFloat = {
-        let sample = NSAttributedString(string: "999ms", attributes: [.font: statusFont])
-        return ceil(sample.size().width) + 12
-    }()
+    private static let textItemLength = StatusPill.size.width + 6
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: textItemLength)
     private let diagnostics = Diagnostics()
     private let popover = NSPopover()
+    private let pulse = PulseDriver()
+    private var appearanceObservation: NSKeyValueObservation?
     private let baseWifiSymbol = NSImage(systemSymbolName: "wifi", accessibilityDescription: "Ping status")?
         .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
 
@@ -40,6 +38,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
 
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
+        pulse.onFrame = { [weak self] opacity in
+            self?.showPill(opacity: opacity)
+        }
+        // The pill image looks different on a light and a dark menu bar; redraw when that flips.
+        appearanceObservation = statusItem.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.redrawPill() }
+        }
 
         diagnostics.onStatusBarUpdate = { [weak self] in
             self?.updateButton()
@@ -52,7 +57,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         guard let button = statusItem.button else { return }
 
         let iconMode = diagnostics.settings.showIconMode
-        let text = iconMode ? "" : (diagnostics.isRunning ? formatLatency(diagnostics.internet.latest) : "---")
+        let text = iconMode ? "" : (diagnostics.isRunning ? formatMenuBarLatency(diagnostics.internet.latest) : "---")
         let colorKey = colorKey(for: diagnostics.internet, isRunning: diagnostics.isRunning)
         let state = ButtonState(iconMode: iconMode, text: text, colorKey: colorKey)
         guard state != lastButtonState else { return }
@@ -64,21 +69,31 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             : "Monitoring stopped"
         button.toolTip = "PingBar — \(summary)"
         button.setAccessibilityLabel("PingBar, \(summary)")
+        button.attributedTitle = NSAttributedString()
         if iconMode {
+            pulse.stop()
             statusItem.length = NSStatusItem.squareLength
-            button.attributedTitle = NSAttributedString()
             button.image = tintedWifiSymbol(for: colorKey, color: color)
         } else {
             statusItem.length = Self.textItemLength
-            button.image = nil
-            button.attributedTitle = NSAttributedString(
-                string: text,
-                attributes: [
-                    .foregroundColor: color,
-                    .font: Self.statusFont,
-                ]
-            )
+            let shouldPulse = colorKey == .failed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if shouldPulse {
+                pulse.start()
+            } else {
+                pulse.stop()
+            }
+            showPill(opacity: 1)
         }
+    }
+
+    private func showPill(opacity: CGFloat) {
+        guard let state = lastButtonState, !state.iconMode else { return }
+        statusItem.button?.image = StatusPill.image(text: state.text, color: nsColor(for: state.colorKey), opacity: opacity)
+    }
+
+    private func redrawPill() {
+        guard !pulse.isRunning else { return }
+        showPill(opacity: 1)
     }
 
     private func colorKey(for history: MetricHistory, isRunning: Bool) -> ColorKey {
@@ -93,7 +108,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         case .idle:
             return .secondaryLabelColor
         case .failed:
-            return .systemRed
+            return StatusColor.bad
         case .latency(let bucket):
             return latencyGradientColor(Double(bucket) / 50.0 * 200.0)
         }

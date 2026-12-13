@@ -17,35 +17,47 @@ struct FormattingTests {
         #expect(formatLatency(1550) == "1.6s")
     }
 
+    @Test func menuBarLatencyDropsMilliseconds() {
+        #expect(formatMenuBarLatency(nil) == "---")
+        #expect(formatMenuBarLatency(.nan) == "---")
+        #expect(formatMenuBarLatency(0) == "0")
+        #expect(formatMenuBarLatency(12.5) == "13")
+        #expect(formatMenuBarLatency(999.4) == "999")
+        #expect(formatMenuBarLatency(999.6) == "1.0s")
+        #expect(formatMenuBarLatency(1550) == "1.6s")
+        // Capped so the readout never outgrows the fixed-width pill.
+        #expect(formatMenuBarLatency(25_000) == "9.9s")
+    }
+
     @Test func latencyColorDistinguishesEmptyFailedAndHealthy() {
         #expect(latencyColor(MetricHistory()) == .secondaryLabelColor)
 
         var failed = MetricHistory()
         failed.add(nil)
-        #expect(latencyColor(failed) == .systemRed)
+        #expect(latencyColor(failed) == StatusColor.bad)
 
         var healthy = MetricHistory()
         healthy.add(10)
         let color = latencyColor(healthy)
-        #expect(color != .secondaryLabelColor && color != .systemRed)
+        #expect(color != .secondaryLabelColor && color != StatusColor.bad)
     }
 
     @Test func signalAndLossColorBoundaries() {
-        #expect(signalColor(-50) == .systemGreen)
-        #expect(signalColor(-51) == .systemOrange)
-        #expect(signalColor(-70) == .systemOrange)
-        #expect(signalColor(-71) == .systemRed)
+        #expect(signalColor(-50) == StatusColor.good)
+        #expect(signalColor(-51) == StatusColor.warning)
+        #expect(signalColor(-70) == StatusColor.warning)
+        #expect(signalColor(-71) == StatusColor.bad)
 
-        #expect(snrColor(25) == .systemGreen)
-        #expect(snrColor(24) == .systemOrange)
-        #expect(snrColor(15) == .systemOrange)
-        #expect(snrColor(14) == .systemRed)
+        #expect(snrColor(25) == StatusColor.good)
+        #expect(snrColor(24) == StatusColor.warning)
+        #expect(snrColor(15) == StatusColor.warning)
+        #expect(snrColor(14) == StatusColor.bad)
 
-        #expect(lossColor(-1) == .systemGreen)
-        #expect(lossColor(0) == .systemGreen)
-        #expect(lossColor(0.1) == .systemOrange)
-        #expect(lossColor(4.9) == .systemOrange)
-        #expect(lossColor(5.0) == .systemRed)
+        #expect(lossColor(-1) == StatusColor.good)
+        #expect(lossColor(0) == StatusColor.good)
+        #expect(lossColor(0.1) == StatusColor.warning)
+        #expect(lossColor(4.9) == StatusColor.warning)
+        #expect(lossColor(5.0) == StatusColor.bad)
     }
 }
 

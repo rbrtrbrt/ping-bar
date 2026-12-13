@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DiagnosticsView: View {
+    private static let warning = Color(nsColor: StatusColor.warning)
+
     @ObservedObject var diagnostics: Diagnostics
     var onSettings: () -> Void
     var onQuit: () -> Void
@@ -80,7 +82,7 @@ struct DiagnosticsView: View {
     @ViewBuilder
     private var connectionSubtitle: some View {
         if diagnostics.captivePortalURL != nil {
-            Text("Login required").foregroundColor(.orange)
+            Text("Login required").foregroundColor(Self.warning)
         } else if let wifi = diagnostics.wifi, wifi.ssid == nil {
             Button("Show network name…") {
                 diagnostics.requestLocationPermission()
@@ -98,7 +100,7 @@ struct DiagnosticsView: View {
     private var connectionBadge: some View {
         let connected = diagnostics.wifi != nil || diagnostics.gatewayIP != nil
         let symbol = diagnostics.wifi != nil ? "wifi" : (connected ? "network" : "wifi.slash")
-        let tint: Color = diagnostics.captivePortalURL != nil ? .orange : .accentColor
+        let tint: Color = diagnostics.captivePortalURL != nil ? Self.warning : .accentColor
 
         return Image(systemName: symbol)
             .font(.system(size: 13, weight: .semibold))
@@ -126,7 +128,7 @@ struct DiagnosticsView: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 15))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Self.warning)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Network login required")
                     .font(.system(size: 12, weight: .semibold))
@@ -142,10 +144,10 @@ struct DiagnosticsView: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.orange.opacity(0.12))
+                .fill(Self.warning.opacity(0.12))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.orange.opacity(0.35), lineWidth: 0.5)
+                        .strokeBorder(Self.warning.opacity(0.35), lineWidth: 0.5)
                 )
         )
     }

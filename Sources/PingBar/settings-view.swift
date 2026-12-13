@@ -36,7 +36,7 @@ struct SettingsView: View {
                     if let launchError {
                         Text(launchError)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color(nsColor: StatusColor.bad))
                     }
                 }
 
@@ -84,7 +84,7 @@ struct SettingsView: View {
             if !AppSettings.isValidHost(text.wrappedValue) {
                 Text("Enter a hostname or IP address.")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color(nsColor: StatusColor.bad))
             }
         }
     }
